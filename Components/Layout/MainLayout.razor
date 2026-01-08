@@ -1,5 +1,5 @@
 ﻿@inherits LayoutComponentBase
-@inject lume_app.Services.TestDbService TestDb
+
 
 
 <div class="page">
@@ -19,8 +19,5 @@
 </div>
 
 @code {
-    protected override async Task OnInitializedAsync()
-    {
-        await TestDb.InitializeAsync();
-    }
+    
 }

@@ -1,0 +1,188 @@
+@page "/entry/{DateTicks:long?}"
+@inject DatabaseService DbService
+@inject NavigationManager NavManager
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>@GetDateDisplay()</h3>
+        <button class="btn btn-outline-secondary" @onclick="GoBack">Back</button>
+    </div>
+
+    @if (isLoading)
+    {
+        <p>Loading...</p>
+    }
+    else
+    {
+        <EditForm Model="@entry" OnValidSubmit="SaveEntry">
+            
+            <!-- Mood Section -->
+            <div class="card mb-4">
+                <div class="card-header">How are you feeling?</div>
+                <div class="card-body">
+                    <h6>Primary Mood</h6>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @foreach (var mood in moods)
+                        {
+                            <button type="button" 
+                                    class="btn @(entry.PrimaryMoodId == mood.Id ? "btn-primary" : "btn-outline-primary")"
+                                    @onclick="() => SelectPrimaryMood(mood.Id)">
+                                <span style="font-size: 1.5rem;">@mood.Icon</span> @mood.Name
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content Section -->
+            <div class="form-group mb-4">
+                <label for="content" class="form-label h5">Journal Entry</label>
+                <textarea id="content" class="form-control" rows="10" 
+                          @bind="entry.Content" 
+                          placeholder="Write about your day..."></textarea>
+            </div>
+
+            <!-- Tags Section -->
+            <div class="card mb-4">
+                <div class="card-header">Tags</div>
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var tag in allTags)
+                        {
+                            <button type="button"
+                                    class="btn btn-sm @(selectedTagIds.Contains(tag.Id) ? "btn-success" : "btn-outline-success")"
+                                    @onclick="() => ToggleTag(tag.Id)">
+                                @tag.Text
+                            </button>
+                        }
+                    </div>
+                    <!-- Simple Custom Tag Input -->
+                    <div class="input-group mt-3">
+                        <input type="text" class="form-control" placeholder="New Tag" @bind="newTagText" />
+                        <button class="btn btn-outline-secondary" type="button" @onclick="AddCustomTag">Add</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-lg flex-grow-1">Save Entry</button>
+                @if (entry.Id != 0)
+                {
+                    <button type="button" class="btn btn-danger btn-lg" @onclick="DeleteEntry">Delete</button>
+                }
+            </div>
+
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public long? DateTicks { get; set; }
+
+    private JournalEntry entry = new();
+    private List<Mood> moods = new();
+    private List<Tag> allTags = new();
+    private HashSet<int> selectedTagIds = new();
+    private string newTagText = "";
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        isLoading = true;
+        moods = await DbService.GetMoodsAsync();
+        allTags = await DbService.GetTagsAsync();
+
+        DateTime targetDate;
+        if (DateTicks.HasValue)
+        {
+            targetDate = new DateTime(DateTicks.Value);
+        }
+        else
+        {
+            targetDate = DateTime.Today;
+        }
+
+        // Try to find existing entry for this day
+        var existing = await DbService.GetEntryByDateAsync(targetDate);
+        if (existing != null)
+        {
+            entry = existing;
+            // Parse Tags
+            if (!string.IsNullOrEmpty(entry.TagIds))
+            {
+                selectedTagIds = entry.TagIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                           .Select(int.Parse)
+                                           .ToHashSet();
+            }
+        }
+        else
+        {
+            // New Entry
+            entry = new JournalEntry
+            {
+                Date = targetDate
+            };
+        }
+        isLoading = false;
+    }
+
+    private string GetDateDisplay()
+    {
+        return entry.Date.ToLongDateString();
+    }
+
+    private void SelectPrimaryMood(int moodId)
+    {
+        entry.PrimaryMoodId = moodId;
+    }
+
+    private void ToggleTag(int tagId)
+    {
+        if (selectedTagIds.Contains(tagId))
+            selectedTagIds.Remove(tagId);
+        else
+            selectedTagIds.Add(tagId);
+    }
+
+    private async Task AddCustomTag()
+    {
+        if (string.IsNullOrWhiteSpace(newTagText)) return;
+
+        var newTag = new Tag { Text = newTagText, Category = "Custom", IsCustom = true };
+        var id = await DbService.SaveTagAsync(newTag);
+        
+        // Refresh tags
+        allTags = await DbService.GetTagsAsync();
+        selectedTagIds.Add(id); // Auto-select the new tag
+        newTagText = "";
+    }
+
+    private async Task SaveEntry()
+    {
+        entry.TagIds = string.Join(",", selectedTagIds);
+        await DbService.SaveEntryAsync(entry);
+        NavManager.NavigateTo("/");
+    }
+
+    private async Task DeleteEntry()
+    {
+        bool confirmed = await Application.Current.MainPage.DisplayAlert("Delete", "Are you sure?", "Yes", "No");
+        if (confirmed)
+        {
+            await DbService.DeleteEntryAsync(entry);
+            NavManager.NavigateTo("/");
+        }
+    }
+
+    private void GoBack()
+    {
+        NavManager.NavigateTo("/");
+    }
+}

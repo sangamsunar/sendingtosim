@@ -1,4 +1,4 @@
-﻿using lume_app.Services;
+﻿using lume.Services;
 using Microsoft.Extensions.Logging;
 
 namespace lume
@@ -16,7 +16,7 @@ namespace lume
                 });
 
             builder.Services.AddMauiBlazorWebView();
-            builder.Services.AddSingleton<TestDbService>();
+            builder.Services.AddSingleton<DatabaseService>();
 
 
 #if DEBUG
