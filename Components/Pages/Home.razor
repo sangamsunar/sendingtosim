@@ -2,101 +2,197 @@
 @inject DatabaseService DbService
 @inject NavigationManager NavManager
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1>My Journal</h1>
-    <a href="entry/new" class="btn btn-primary">+ New Page</a>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@DateTime.Now.ToString("dddd")</h1>
+        <div class="date-subtitle">
+            <span class="bi bi-calendar"></span> @DateTime.Now.ToString("MMMM d, yyyy")
+        </div>
+    </div>
+    <button class="btn-save" @onclick="SaveEntry">
+        <span class="bi bi-save"></span> Save Memory
+    </button>
 </div>
 
-@if (isLoading)
+@if (isLoading) 
 {
-    <p>Opening notebook...</p>
+    <p>Loading your day...</p>
 }
 else
 {
-    <!-- Today's Section -->
-    <h4 style="font-family: 'Dancing Script', cursive; color: #888;">Today</h4>
-    @if (todaysEntries.Any())
-    {
-        @foreach (var entry in todaysEntries)
-        {
-            <div class="entry-card" @onclick="() => EditEntry(entry.Id)" style="cursor: pointer;">
-                <div class="d-flex justify-content-between">
-                    <strong>@entry.Date.ToString("t")</strong> <!-- Time -->
-                    <span>
-                         @if (moods.ContainsKey(entry.PrimaryMoodId))
-                        {
-                            @moods[entry.PrimaryMoodId].Icon
-                        }
-                    </span>
-                </div>
-                <p class="mb-0 mt-2 text-truncate">@(string.IsNullOrEmpty(entry.Content) ? "..." : entry.Content)</p>
+    <!-- Mood Section -->
+    <div class="mood-card">
+        <div class="mood-title">
+            <span class="bi bi-emoji-smile" style="color: var(--color-pink-dark);"></span>
+            How are you feeling?
+        </div>
+        
+        <div class="mood-selector">
+            <!-- Simplified Mood Categories -->
+            <div class="mood-btn @(selectedMoodCategory == "Positive" ? "selected" : "")" 
+                 @onclick='() => SelectMoodCategory("Positive")'>
+                <i class="bi bi-emoji-smile"></i>
+                <span>Good</span>
             </div>
-        }
-    }
-    else
-    {
-        <p class="text-muted fst-italic">Blank page... click '+ New Page' to write.</p>
-    }
+            <div class="mood-btn @(selectedMoodCategory == "Neutral" ? "selected" : "")"
+                 @onclick='() => SelectMoodCategory("Neutral")'>
+                <i class="bi bi-emoji-neutral"></i>
+                <span>Okay</span>
+            </div>
+            <div class="mood-btn @(selectedMoodCategory == "Negative" ? "selected" : "")"
+                 @onclick='() => SelectMoodCategory("Negative")'>
+                <i class="bi bi-emoji-frown"></i>
+                <span>Bad</span>
+            </div>
+        </div>
 
-    <!-- Recent History (Just a few for now) -->
-    @if (olderEntries.Any())
-    {
-        <hr class="my-4" style="border-top: 2px dashed #ccc;" />
-        <h4 style="font-family: 'Dancing Script', cursive; color: #888;">Previous Pages</h4>
-        @foreach (var entry in olderEntries)
-        {
-            <div class="entry-card" @onclick="() => EditEntry(entry.Id)" style="cursor: pointer; opacity: 0.8;">
-                 <div class="d-flex justify-content-between">
-                    <strong>@entry.Date.ToString("MMM dd")</strong>
-                    <span>
-                         @if (moods.ContainsKey(entry.PrimaryMoodId))
-                        {
-                            @moods[entry.PrimaryMoodId].Icon
-                        }
-                    </span>
-                </div>
-                <p class="mb-0 mt-2 text-truncate">@entry.Content</p>
-            </div>
-        }
-    }
+        <div class="text-secondary small mb-2">How are you feeling exactly?</div>
+        <div class="sub-moods">
+            @foreach (var mood in filteredMoods)
+            {
+                <span class="pill @(entry.PrimaryMoodId == mood.Id ? "active" : "")"
+                      @onclick="() => entry.PrimaryMoodId = mood.Id">
+                    @mood.Name
+                </span>
+            }
+        </div>
+    </div>
+
+    <!-- Editor Section -->
+    <div>
+        <input type="text" class="title-input" placeholder="Title your day..." @bind="entryTitle" /> <!-- storing as first line of content or separate field? Using content for now -->
+        
+        <div class="toolbar">
+            <span class="bi bi-type-bold"></span>
+            <span class="bi bi-type-italic"></span>
+            <span class="bi bi-type-h1"></span>
+            <span class="bi bi-list-ul"></span>
+            <span class="bi bi-link-45deg"></span>
+            <span style="border-left: 1px solid #ddd; margin: 0 10px;"></span>
+            <span style="opacity: 0.5;">MARKDOWN SUPPORT</span>
+        </div>
+
+        <textarea class="editor-area" 
+                  placeholder="Start writing your story in Markdown..."
+                  @bind="entry.Content"></textarea>
+    </div>
+
+    <!-- Tags Section -->
+    <div class="tags-section">
+        <h5 class="serif" style="color: #592E37; margin-bottom: 1rem;">
+             <span style="color: var(--color-pink-dark);">#</span> Tags & Themes
+        </h5>
+        
+        <div>
+            @foreach (var tag in allTags)
+            {
+                <span class="tag-badge @(selectedTagIds.Contains(tag.Id) ? "selected" : "")"
+                      @onclick="() => ToggleTag(tag.Id)">
+                    @tag.Text
+                </span>
+            }
+        </div>
+        
+        <!-- Quick Add -->
+        <div class="mt-3">
+             <input type="text" placeholder="Type custom tag..." 
+                    class="form-control" style="background: var(--bg-main); border: none;"
+                    @bind="newTagText" @onkeyup="HandleTagInput" />
+        </div>
+    </div>
 }
 
 @code {
-    private List<JournalEntry> todaysEntries = new();
-    private List<JournalEntry> olderEntries = new();
-    private Dictionary<int, Mood> moods = new();
+    private JournalEntry entry = new();
+    private List<Mood> allMoods = new();
+    private List<Mood> filteredMoods = new();
+    private List<Tag> allTags = new();
+    private HashSet<int> selectedTagIds = new();
+    
+    private string selectedMoodCategory = "Neutral";
+    private string entryTitle = ""; // Helper to simulate title
+    private string newTagText = "";
     private bool isLoading = true;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadData();
     }
-    
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        // Simple refresh mechanic for Blazor Hybrid often relies on Nav param or Event, 
-        // but for now relying on Initialized is standard. 
-        // If coming back from Editor, Re-Initialized is not guaranteed in all hosting models (Server vs WASM vs Hybrid).
-        // Let's hook into NavManager location changed if needed, or just hope the simplistic router remounts.
-    }
 
     private async Task LoadData()
     {
         isLoading = true;
-        var moodList = await DbService.GetMoodsAsync();
-        moods = moodList.ToDictionary(m => m.Id);
+        allMoods = await DbService.GetMoodsAsync();
+        allTags = await DbService.GetTagsAsync();
 
-        var all = await DbService.GetEntriesAsync();
-        
+        // Load today's entry if exists
         var today = DateTime.Today;
-        todaysEntries = all.Where(e => e.Date.Date == today).ToList();
-        olderEntries = all.Where(e => e.Date.Date < today).Take(5).ToList();
+        var existing = (await DbService.GetEntriesForDateAsync(today)).FirstOrDefault(); // Just take first for "Today" view simplicity
+        
+        if (existing != null)
+        {
+            entry = existing;
+            // Parse tags
+            if (!string.IsNullOrEmpty(entry.TagIds))
+            {
+                selectedTagIds = entry.TagIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                           .Select(int.Parse)
+                                           .ToHashSet();
+            }
+            // Infer category from selected mood
+            var mood = allMoods.FirstOrDefault(m => m.Id == entry.PrimaryMoodId);
+            if (mood != null) selectedMoodCategory = mood.Category.ToString();
+        }
+        else
+        {
+            entry = new JournalEntry { Date = DateTime.Now };
+        }
 
+        FilterMoods();
         isLoading = false;
     }
 
-    private void EditEntry(int id)
+    private void SelectMoodCategory(string category)
     {
-        NavManager.NavigateTo($"entry/{id}");
+        selectedMoodCategory = category;
+        FilterMoods();
+    }
+
+    private void FilterMoods()
+    {
+        // Must convert string to Enum
+        if (Enum.TryParse<MoodCategory>(selectedMoodCategory, out var cat))
+        {
+             filteredMoods = allMoods.Where(m => m.Category == cat).ToList();
+        }
+    }
+
+    private void ToggleTag(int id)
+    {
+        if (selectedTagIds.Contains(id)) selectedTagIds.Remove(id);
+        else selectedTagIds.Add(id);
+    }
+    
+    private async Task HandleTagInput(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(newTagText))
+        {
+             var tag = new Tag { Text = newTagText, Category = "Custom", IsCustom = true };
+             var id = await DbService.SaveTagAsync(tag);
+             allTags = await DbService.GetTagsAsync();
+             selectedTagIds.Add(id);
+             newTagText = "";
+        }
+    }
+
+    private async Task SaveEntry()
+    {
+        entry.TagIds = string.Join(",", selectedTagIds);
+        // Prepend title if needed or store as content
+        // Simple for now: User types content directly.
+        
+        await DbService.SaveEntryAsync(entry);
+        
+        // Show visual feedback?
     }
 }

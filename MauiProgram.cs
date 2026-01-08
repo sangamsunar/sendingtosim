@@ -17,6 +17,7 @@ namespace lume
 
             builder.Services.AddMauiBlazorWebView();
             builder.Services.AddSingleton<DatabaseService>();
+            builder.Services.AddSingleton<AuthService>();
 
 
 #if DEBUG

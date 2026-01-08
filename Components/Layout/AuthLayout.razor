@@ -1,0 +1,66 @@
+@inherits LayoutComponentBase
+
+<div class="auth-wrapper">
+    <div class="auth-image-side">
+        <div class="auth-brand-overlay">
+            <h1>Memoir.</h1>
+            <p>Start your journey today. Every word is a step towards yourself.</p>
+        </div>
+    </div>
+    
+    <div class="auth-form-side">
+        @Body
+    </div>
+</div>
+
+<style>
+    .auth-wrapper {
+        display: flex;
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+    }
+    
+    .auth-image-side {
+        width: 50%;
+        background: url('https://images.unsplash.com/photo-1517842645767-c639042777db?q=80&w=2070&auto=format&fit=crop') no-repeat center center;
+        background-size: cover;
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+    }
+    
+    .auth-brand-overlay {
+        padding: 4rem;
+        color: white;
+        background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+        width: 100%;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .auth-brand-overlay h1 {
+        font-family: 'DM Serif Display', serif;
+        font-size: 3.5rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .auth-brand-overlay p {
+        font-family: 'Inter', sans-serif;
+        font-size: 1.1rem;
+        opacity: 0.9;
+    }
+
+    .auth-form-side {
+        width: 50%;
+        background-color: var(--bg-main);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 4rem 6rem;
+    }
+
+    @@media (max-width: 768px) {
+        .auth-image-side { display: none; }
+        .auth-form-side { width: 100%; padding: 2rem; }
+    }
+</style>

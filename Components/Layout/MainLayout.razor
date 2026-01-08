@@ -1,23 +1,70 @@
 ﻿@inherits LayoutComponentBase
+@inject IJSRuntime JS
+@inject AuthService AuthService
+@inject NavigationManager NavManager
 
-<div class="notebook-container">
-    <div class="spiral-binding"></div>
+<div class="app-container">
+    <aside class="sidebar">
+        <div class="brand">
+            <img src="images/logo.png" alt="Logo" />
+            <span class="serif" style="font-size: 1.5rem; font-weight: bold;">Memoir</span>
+        </div>
 
-    <!-- Tabs Sidebar -->
-    <div class="tabs-sidebar">
-        <NavLink class="notebook-tab" href="" Match="NavLinkMatch.All">
-            <span class="bi bi-journal"></span> Home
-        </NavLink>
-        <NavLink class="notebook-tab" href="entry/new">
-            <span class="bi bi-pencil"></span> Write
-        </NavLink>
-        <NavLink class="notebook-tab" href="stats">
-            <span class="bi bi-graph-up"></span> Stats
-        </NavLink>
-    </div>
+        <nav class="nav-menu">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span style="font-size: 1.2rem;">📝</span> Today
+            </NavLink>
+            <NavLink class="nav-link" href="timeline">
+                <span style="font-size: 1.2rem;">🗓️</span> Timeline
+            </NavLink>
+            <NavLink class="nav-link" href="insights" style="opacity: 0.5; pointer-events: none;">
+                <span style="font-size: 1.2rem;">📊</span> Insights
+            </NavLink>
+        </nav>
 
-    <!-- Content Page -->
-    <div class="paper-page">
+        <div class="sidebar-footer">
+            <button class="action-btn" @onclick="ToggleDarkMode">
+                <span class="bi @(isDarkMode ? "bi-moon-fill" : "bi-sun")"></span> 
+                @(isDarkMode ? "Dark Mode" : "Light Mode")
+            </button>
+            <button class="action-btn" @onclick="SignOut">
+                <span class="bi bi-box-arrow-right"></span> Sign Out
+            </button>
+        </div>
+    </aside>
+
+    <main class="main-content">
         @Body
-    </div>
+    </main>
 </div>
+
+@code {
+    private bool isDarkMode = false;
+
+    protected override void OnInitialized()
+    {
+        if (!AuthService.IsAuthenticated)
+        {
+            if (AuthService.HasAccount())
+            {
+                NavManager.NavigateTo("/login");
+            }
+            else
+            {
+                NavManager.NavigateTo("/register");
+            }
+        }
+    }
+
+    private async Task ToggleDarkMode()
+    {
+        isDarkMode = !isDarkMode;
+        await JS.InvokeVoidAsync("toggleBaseClass", isDarkMode ? "dark-mode" : "");
+    }
+
+    private void SignOut()
+    {
+        AuthService.Logout();
+        NavManager.NavigateTo("/login");
+    }
+}

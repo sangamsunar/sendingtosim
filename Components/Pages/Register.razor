@@ -1,0 +1,111 @@
+@page "/register"
+@layout AuthLayout
+@inject AuthService AuthService
+@inject NavigationManager NavManager
+
+<div class="auth-content">
+    <h1 class="serif mb-2" style="color: #3e2723;">Create Account</h1>
+    <p class="text-secondary mb-5">Set a 4-digit PIN to secure your journal.</p>
+
+    <div class="mb-4">
+        <div class="input-group-auth">
+            <span class="input-icon"><i class="bi bi-lock"></i></span>
+            <input type="password" @bind="pin" maxlength="4" class="form-control-auth" placeholder="Set 4-digit PIN" />
+        </div>
+    </div>
+
+    <div class="mb-5">
+        <div class="input-group-auth">
+            <span class="input-icon"><i class="bi bi-lock-fill"></i></span>
+            <input type="password" @bind="confirmPin" maxlength="4" class="form-control-auth" placeholder="Confirm PIN" />
+        </div>
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="text-danger mt-2 small">@errorMessage</div>
+        }
+    </div>
+
+    <button class="btn-auth" @onclick="RegisterPin">
+        Create Journal <i class="bi bi-arrow-right"></i>
+    </button>
+</div>
+
+<style>
+    .input-group-auth {
+        display: flex;
+        align-items: center;
+        background: var(--card-bg);
+        border: 2px solid var(--border-color);
+        border-radius: 50px;
+        padding: 0.5rem 1.5rem;
+        transition: border-color 0.2s;
+    }
+    
+    .input-group-auth:focus-within {
+        border-color: var(--color-pink-dark);
+    }
+
+    .input-icon {
+        font-size: 1.2rem;
+        color: var(--text-secondary);
+        margin-right: 1rem;
+    }
+
+    .form-control-auth {
+        border: none;
+        background: transparent;
+        font-family: 'Inter', sans-serif;
+        font-size: 1rem;
+        color: var(--text-primary);
+        width: 100%;
+        outline: none;
+        letter-spacing: 2px;
+    }
+
+    .btn-auth {
+        width: 100%;
+        background: var(--color-pink-dark);
+        color: #592E37;
+        border: none;
+        padding: 1rem;
+        border-radius: 50px;
+        font-weight: 600;
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .btn-auth:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(255, 170, 184, 0.4);
+    }
+</style>
+
+@code {
+    private string pin = "";
+    private string confirmPin = "";
+    private string errorMessage = "";
+
+    private void RegisterPin()
+    {
+        if (string.IsNullOrWhiteSpace(pin) || pin.Length != 4)
+        {
+            errorMessage = "PIN must be 4 digits.";
+            return;
+        }
+
+        if (pin != confirmPin)
+        {
+            errorMessage = "PINs do not match.";
+            return;
+        }
+
+        AuthService.SetPin(pin);
+        AuthService.Login();
+        NavManager.NavigateTo("/");
+    }
+}

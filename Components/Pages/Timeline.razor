@@ -1,0 +1,105 @@
+@page "/timeline"
+@inject DatabaseService DbService
+@inject NavigationManager NavManager
+
+<div class="page-header">
+    <h1 class="page-title">Timeline</h1>
+    <div>
+        <button class="btn btn-outline-secondary rounded-pill px-3">
+             <i class="bi bi-calendar"></i> Calendar View
+        </button>
+    </div>
+</div>
+
+<div class="d-flex gap-2 mb-4">
+    <input type="text" class="form-control rounded-pill" placeholder="Search memories, tags, or moods..." style="background: #2D2A2A; border:1px solid #333; color: white; max-width: 400px;" />
+    <!-- Filter Pill Placeholders -->
+    <button class="btn btn-sm btn-outline-light rounded-pill px-3">Positive</button>
+    <button class="btn btn-sm btn-outline-light rounded-pill px-3">Neutral</button>
+    <button class="btn btn-sm btn-outline-light rounded-pill px-3">Negative</button>
+</div>
+
+<h4 class="serif mb-3">January 2026</h4>
+
+@if (entries == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    @foreach (var entry in entries)
+    {
+        <div class="card mb-3 p-3" style="background: var(--card-bg); border-radius: 16px; border-left: 5px solid var(--color-green);">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex gap-2 align-items-center">
+                    <span class="badge bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-calendar"></i> @entry.Date.ToString("d MMM, yyyy")
+                    </span>
+                    @if (moods.ContainsKey(entry.PrimaryMoodId))
+                    {
+                        <span class="badge" style="background: var(--color-pink-dark); color: #592E37;">
+                            @moods[entry.PrimaryMoodId].Name
+                        </span>
+                    }
+                </div>
+                <div>
+                    <button class="btn btn-link text-secondary p-0 me-2" @onclick="() => EditEntry(entry.Id)" title="Edit" style="font-size: 1.2rem; text-decoration: none;">✏️</button>
+                    <button class="btn btn-link text-secondary p-0" @onclick="() => DeleteEntry(entry)" title="Delete" style="font-size: 1.2rem; text-decoration: none;">🗑️</button>
+                </div>
+            </div>
+            
+            <h5 class="serif">@GetTitle(entry.Content)</h5>
+            <p class="text-secondary text-truncate">@entry.Content</p>
+            
+            @if (!string.IsNullOrEmpty(entry.TagIds))
+            {
+                <div class="d-flex gap-2 mt-2">
+                    <!-- Helper to render tags would go here -->
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary">#tags</span>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private List<JournalEntry> entries;
+    private Dictionary<int, Mood> moods = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+    
+    // Refresh when navigating back, though OnInitialized works for simple navs.
+    // For standard Blazor Server/Hybrid, state might stick. Let's trust OnInitialized for now or manual refresh.
+    
+    private async Task LoadData()
+    {
+        entries = await DbService.GetEntriesAsync();
+        var moodList = await DbService.GetMoodsAsync();
+        moods = moodList.ToDictionary(m => m.Id);
+    }
+    
+    private string GetTitle(string content)
+    {
+        if (string.IsNullOrEmpty(content)) return "Untitled Memory";
+        var firstLine = content.Split('\n').FirstOrDefault();
+        return firstLine?.Length > 30 ? firstLine.Substring(0, 30) + "..." : firstLine;
+    }
+
+    private void EditEntry(int id)
+    {
+        NavManager.NavigateTo($"entry/{id}");
+    }
+
+    private async Task DeleteEntry(JournalEntry entry)
+    {
+        bool confirmed = await Application.Current.MainPage.DisplayAlert("Delete Memory", "Are you sure you want to delete this memory?", "Yes", "No");
+        if (confirmed)
+        {
+            await DbService.DeleteEntryAsync(entry);
+            await LoadData(); // Refresh list
+        }
+    }
+}
