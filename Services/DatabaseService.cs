@@ -34,24 +34,13 @@ namespace lume.Services
             {
                 var moods = new List<Mood>
                 {
-                    // Positive
                     new Mood { Name = "Happy", Icon = "😊", Category = MoodCategory.Positive },
                     new Mood { Name = "Excited", Icon = "🤩", Category = MoodCategory.Positive },
                     new Mood { Name = "Relaxed", Icon = "😌", Category = MoodCategory.Positive },
-                    new Mood { Name = "Grateful", Icon = "🙏", Category = MoodCategory.Positive },
-                    new Mood { Name = "Confident", Icon = "😎", Category = MoodCategory.Positive },
-                    // Neutral
                     new Mood { Name = "Calm", Icon = "😐", Category = MoodCategory.Neutral },
-                    new Mood { Name = "Thoughtful", Icon = "🤔", Category = MoodCategory.Neutral },
-                    new Mood { Name = "Curious", Icon = "🧐", Category = MoodCategory.Neutral },
-                    new Mood { Name = "Nostalgic", Icon = "🥺", Category = MoodCategory.Neutral },
                     new Mood { Name = "Bored", Icon = "🥱", Category = MoodCategory.Neutral },
-                    // Negative
                     new Mood { Name = "Sad", Icon = "😔", Category = MoodCategory.Negative },
-                    new Mood { Name = "Angry", Icon = "😠", Category = MoodCategory.Negative },
-                    new Mood { Name = "Stressed", Icon = "😫", Category = MoodCategory.Negative },
-                    new Mood { Name = "Lonely", Icon = "🙍", Category = MoodCategory.Negative },
-                    new Mood { Name = "Anxious", Icon = "😰", Category = MoodCategory.Negative }
+                    new Mood { Name = "Stress", Icon = "😫", Category = MoodCategory.Negative },
                 };
                 await _database.InsertAllAsync(moods);
             }
@@ -62,14 +51,9 @@ namespace lume.Services
                 var tags = new List<Tag>
                 {
                     new Tag { Text = "Work", Category = "Life" },
-                    new Tag { Text = "Study", Category = "Life" },
                     new Tag { Text = "Family", Category = "Social" },
-                    new Tag { Text = "Friends", Category = "Social" },
                     new Tag { Text = "Health", Category = "Wellness" },
-                    new Tag { Text = "Fitness", Category = "Wellness" },
                     new Tag { Text = "Travel", Category = "Hobbies" },
-                    new Tag { Text = "Nature", Category = "Hobbies" },
-                    new Tag { Text = "Project", Category = "Work" },
                 };
                 await _database.InsertAllAsync(tags);
             }
@@ -91,11 +75,8 @@ namespace lume.Services
         public async Task<int> SaveTagAsync(Tag tag)
         {
             await Init();
-            // Simple check to avoid duplicates
             var existing = await _database.Table<Tag>().Where(t => t.Text == tag.Text).FirstOrDefaultAsync();
-            if (existing != null)
-                return existing.Id;
-
+            if (existing != null) return existing.Id;
             return await _database.InsertAsync(tag);
         }
 
@@ -106,26 +87,23 @@ namespace lume.Services
             return await _database.Table<JournalEntry>().OrderByDescending(x => x.Date).ToListAsync();
         }
 
-        public async Task<JournalEntry> GetEntryByDateAsync(DateTime date)
+        public async Task<JournalEntry> GetEntryByIdAsync(int id)
         {
             await Init();
-            // Normalize to start of day for comparison
-            var dayStart = date.Date;
-            var dayEnd = date.Date.AddDays(1).AddTicks(-1);
-            
-            // SQLite store ticks, so we can check range or if we stored strict Date. 
-            // Since we set Date property, let's assume we store strictly the Date component or handle it here.
-            // Best practice: Store Date as Ticks or String in SQLite, or match ranges.
-            // Let's iterate or query efficiently.
-            
-            // Note: SQLite-net-pcl handles DateTime.
-            // But 'Date' property in JournalEntry should ideally be normalized to Midnight when saving.
-            
-            // Let's try to find an exact match first
-             var entry = await _database.Table<JournalEntry>()
-                            .Where(e => e.Date == dayStart)
-                            .FirstOrDefaultAsync();
-             return entry;
+            return await _database.Table<JournalEntry>().Where(e => e.Id == id).FirstOrDefaultAsync();
+        }
+        
+        public async Task<List<JournalEntry>> GetEntriesForDateAsync(DateTime date)
+        {
+             await Init();
+             // Simple date matching (ignoring time for comparison if needed, but here assuming we store full date)
+             // Ideally we query range or modify model to store Date component only. 
+             // Implementing range check for "Day"
+             var start = date.Date;
+             var end = start.AddDays(1);
+             return await _database.Table<JournalEntry>()
+                            .Where(e => e.Date >= start && e.Date < end)
+                            .ToListAsync();
         }
 
         public async Task<int> SaveEntryAsync(JournalEntry entry)

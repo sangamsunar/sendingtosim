@@ -1,23 +1,23 @@
 ﻿@inherits LayoutComponentBase
 
+<div class="notebook-container">
+    <div class="spiral-binding"></div>
 
-
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
+    <!-- Tabs Sidebar -->
+    <div class="tabs-sidebar">
+        <NavLink class="notebook-tab" href="" Match="NavLinkMatch.All">
+            <span class="bi bi-journal"></span> Home
+        </NavLink>
+        <NavLink class="notebook-tab" href="entry/new">
+            <span class="bi bi-pencil"></span> Write
+        </NavLink>
+        <NavLink class="notebook-tab" href="stats">
+            <span class="bi bi-graph-up"></span> Stats
+        </NavLink>
     </div>
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content px-4">
-            @Body
-        </article>
-    </main>
+    <!-- Content Page -->
+    <div class="paper-page">
+        @Body
+    </div>
 </div>
-
-@code {
-    
-}

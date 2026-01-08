@@ -1,95 +1,91 @@
-@page "/entry/{DateTicks:long?}"
+@page "/entry/{EntryId:int?}"
+@page "/entry/new"
 @inject DatabaseService DbService
 @inject NavigationManager NavManager
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3>@GetDateDisplay()</h3>
-        <button class="btn btn-outline-secondary" @onclick="GoBack">Back</button>
-    </div>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3>@(EntryId.HasValue ? "Edit Thoughts" : "New Thoughts")</h3>
+    <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">Close</button>
+</div>
 
-    @if (isLoading)
-    {
-        <p>Loading...</p>
-    }
-    else
-    {
-        <EditForm Model="@entry" OnValidSubmit="SaveEntry">
-            
-            <!-- Mood Section -->
-            <div class="card mb-4">
-                <div class="card-header">How are you feeling?</div>
-                <div class="card-body">
-                    <h6>Primary Mood</h6>
-                    <div class="d-flex flex-wrap gap-2 mb-3">
-                        @foreach (var mood in moods)
-                        {
-                            <button type="button" 
-                                    class="btn @(entry.PrimaryMoodId == mood.Id ? "btn-primary" : "btn-outline-primary")"
-                                    @onclick="() => SelectPrimaryMood(mood.Id)">
-                                <span style="font-size: 1.5rem;">@mood.Icon</span> @mood.Name
-                            </button>
-                        }
-                    </div>
-                </div>
-            </div>
+@if (isLoading)
+{
+    <p>Opening page...</p>
+}
+else
+{
+    <EditForm Model="@entry" OnValidSubmit="SaveEntry">
+        
+        <!-- Date Header (Editable or Display) -->
+        <div class="mb-3">
+             <span class="text-muted">Date:</span> 
+             <strong style="color: var(--accent-pink); font-size: 1.2rem;">@entry.Date.ToString("dddd, MMMM dd")</strong>
+        </div>
 
-            <!-- Content Section -->
-            <div class="form-group mb-4">
-                <label for="content" class="form-label h5">Journal Entry</label>
-                <textarea id="content" class="form-control" rows="10" 
-                          @bind="entry.Content" 
-                          placeholder="Write about your day..."></textarea>
-            </div>
-
-            <!-- Tags Section -->
-            <div class="card mb-4">
-                <div class="card-header">Tags</div>
-                <div class="card-body">
-                    <div class="d-flex flex-wrap gap-2">
-                        @foreach (var tag in allTags)
-                        {
-                            <button type="button"
-                                    class="btn btn-sm @(selectedTagIds.Contains(tag.Id) ? "btn-success" : "btn-outline-success")"
-                                    @onclick="() => ToggleTag(tag.Id)">
-                                @tag.Text
-                            </button>
-                        }
-                    </div>
-                    <!-- Simple Custom Tag Input -->
-                    <div class="input-group mt-3">
-                        <input type="text" class="form-control" placeholder="New Tag" @bind="newTagText" />
-                        <button class="btn btn-outline-secondary" type="button" @onclick="AddCustomTag">Add</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Actions -->
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary btn-lg flex-grow-1">Save Entry</button>
-                @if (entry.Id != 0)
+        <!-- Moods -->
+        <div class="mb-4">
+            <label class="text-muted small">Current Mood:</label>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                @foreach (var mood in moods)
                 {
-                    <button type="button" class="btn btn-danger btn-lg" @onclick="DeleteEntry">Delete</button>
+                    <div style="cursor: pointer; opacity: @(entry.PrimaryMoodId == mood.Id ? "1" : "0.5"); transition: transform 0.2s;"
+                         @onclick="() => SelectPrimaryMood(mood.Id)"
+                         class="@(entry.PrimaryMoodId == mood.Id ? "scale-up" : "")">
+                        <span style="font-size: 2rem;">@mood.Icon</span>
+                    </div>
                 }
             </div>
+        </div>
 
-        </EditForm>
-    }
-</div>
+        <!-- The Writing Area (Lines matched to CSS) -->
+        <div class="form-group mb-4">
+            <textarea class="lined-textarea" rows="12" 
+                      @bind="entry.Content" 
+                      placeholder="Dear Diary..."></textarea>
+        </div>
+
+        <!-- Tags at bottom -->
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            @foreach (var tag in allTags)
+            {
+                <span class="badge rounded-pill @(selectedTagIds.Contains(tag.Id) ? "bg-pink text-white" : "bg-light text-dark border")"
+                      style="cursor: pointer; background-color: @(selectedTagIds.Contains(tag.Id) ? "var(--accent-pink)" : "transparent");"
+                      @onclick="() => ToggleTag(tag.Id)">
+                    @tag.Text
+                </span>
+            }
+        </div>
+
+        <!-- Actions -->
+        <div class="d-flex gap-2 justify-content-end">
+             @if (entry.Id != 0)
+            {
+                <button type="button" class="btn btn-outline-danger" @onclick="DeleteEntry">Scrap Page</button>
+            }
+            <button type="submit" class="btn btn-primary px-5">Save Page</button>
+        </div>
+
+    </EditForm>
+}
 
 @code {
     [Parameter]
-    public long? DateTicks { get; set; }
+    public int? EntryId { get; set; }
 
     private JournalEntry entry = new();
     private List<Mood> moods = new();
     private List<Tag> allTags = new();
     private HashSet<int> selectedTagIds = new();
-    private string newTagText = "";
     private bool isLoading = true;
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadData();
+    }
+    
+    protected override async Task OnParametersSetAsync()
+    {
+        // Reload if Id changes while component is alive
         await LoadData();
     }
 
@@ -99,69 +95,39 @@
         moods = await DbService.GetMoodsAsync();
         allTags = await DbService.GetTagsAsync();
 
-        DateTime targetDate;
-        if (DateTicks.HasValue)
+        if (EntryId.HasValue)
         {
-            targetDate = new DateTime(DateTicks.Value);
-        }
-        else
-        {
-            targetDate = DateTime.Today;
-        }
-
-        // Try to find existing entry for this day
-        var existing = await DbService.GetEntryByDateAsync(targetDate);
-        if (existing != null)
-        {
-            entry = existing;
-            // Parse Tags
-            if (!string.IsNullOrEmpty(entry.TagIds))
+            var existing = await DbService.GetEntryByIdAsync(EntryId.Value);
+            if (existing != null)
             {
-                selectedTagIds = entry.TagIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                                           .Select(int.Parse)
-                                           .ToHashSet();
+                entry = existing;
+                if (!string.IsNullOrEmpty(entry.TagIds))
+                {
+                    selectedTagIds = entry.TagIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                                               .Select(int.Parse)
+                                               .ToHashSet();
+                }
+            }
+            else
+            {
+                // Fallback if ID invalid
+                 entry = new JournalEntry { Date = DateTime.Now };
             }
         }
         else
         {
             // New Entry
-            entry = new JournalEntry
-            {
-                Date = targetDate
-            };
+            entry = new JournalEntry { Date = DateTime.Now };
         }
         isLoading = false;
     }
 
-    private string GetDateDisplay()
-    {
-        return entry.Date.ToLongDateString();
-    }
-
-    private void SelectPrimaryMood(int moodId)
-    {
-        entry.PrimaryMoodId = moodId;
-    }
+    private void SelectPrimaryMood(int moodId) => entry.PrimaryMoodId = moodId;
 
     private void ToggleTag(int tagId)
     {
-        if (selectedTagIds.Contains(tagId))
-            selectedTagIds.Remove(tagId);
-        else
-            selectedTagIds.Add(tagId);
-    }
-
-    private async Task AddCustomTag()
-    {
-        if (string.IsNullOrWhiteSpace(newTagText)) return;
-
-        var newTag = new Tag { Text = newTagText, Category = "Custom", IsCustom = true };
-        var id = await DbService.SaveTagAsync(newTag);
-        
-        // Refresh tags
-        allTags = await DbService.GetTagsAsync();
-        selectedTagIds.Add(id); // Auto-select the new tag
-        newTagText = "";
+        if (selectedTagIds.Contains(tagId)) selectedTagIds.Remove(tagId);
+        else selectedTagIds.Add(tagId);
     }
 
     private async Task SaveEntry()
@@ -173,7 +139,7 @@
 
     private async Task DeleteEntry()
     {
-        bool confirmed = await Application.Current.MainPage.DisplayAlert("Delete", "Are you sure?", "Yes", "No");
+        bool confirmed = await Application.Current.MainPage.DisplayAlert("Delete", "Rip out this page?", "Yes", "No");
         if (confirmed)
         {
             await DbService.DeleteEntryAsync(entry);
@@ -181,8 +147,5 @@
         }
     }
 
-    private void GoBack()
-    {
-        NavManager.NavigateTo("/");
-    }
+    private void GoBack() => NavManager.NavigateTo("/");
 }

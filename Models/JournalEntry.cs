@@ -7,8 +7,7 @@ namespace lume.Models
         [PrimaryKey, AutoIncrement]
         public int Id { get; set; }
 
-        [Unique]
-        public DateTime Date { get; set; } // Only one entry per day
+        public DateTime Date { get; set; } // Multiple entries allowed per day
 
         public string Content { get; set; } = string.Empty;
 

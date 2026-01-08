@@ -2,72 +2,69 @@
 @inject DatabaseService DbService
 @inject NavigationManager NavManager
 
-<div class="container mt-4">
-    <div class="text-center mb-5">
-        <h1>Welcome to Lume</h1>
-        <p class="text-muted">Your daily reflection companion</p>
-    </div>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>My Journal</h1>
+    <a href="entry/new" class="btn btn-primary">+ New Page</a>
+</div>
 
-    <!-- Daily Status Card -->
-    <div class="card shadow-sm mb-5 text-center">
-        <div class="card-body py-4">
-            @if (isLoading)
-            {
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Loading...</span>
-                </div>
-            }
-            else if (hasEntryToday)
-            {
-                <h3 class="card-title text-success mb-3">You've checked in today!</h3>
-                <p class="card-text">Great job keeping up your streak.</p>
-                <button class="btn btn-outline-primary" @onclick="GoToToday">Edit Today's Entry</button>
-            }
-            else
-            {
-                <h3 class="card-title mb-3">Ready to reflect?</h3>
-                <p class="card-text">Capture your thoughts and mood for today.</p>
-                <button class="btn btn-primary btn-lg" @onclick="GoToToday">Start Journaling</button>
-            }
-        </div>
-    </div>
-
-    <!-- Recent Entries -->
-    <h4 class="mb-3">Recent Entries</h4>
-    
-    @if (recentEntries == null || !recentEntries.Any())
+@if (isLoading)
+{
+    <p>Opening notebook...</p>
+}
+else
+{
+    <!-- Today's Section -->
+    <h4 style="font-family: 'Dancing Script', cursive; color: #888;">Today</h4>
+    @if (todaysEntries.Any())
     {
-        <div class="alert alert-info">No entries yet. Start writing today!</div>
+        @foreach (var entry in todaysEntries)
+        {
+            <div class="entry-card" @onclick="() => EditEntry(entry.Id)" style="cursor: pointer;">
+                <div class="d-flex justify-content-between">
+                    <strong>@entry.Date.ToString("t")</strong> <!-- Time -->
+                    <span>
+                         @if (moods.ContainsKey(entry.PrimaryMoodId))
+                        {
+                            @moods[entry.PrimaryMoodId].Icon
+                        }
+                    </span>
+                </div>
+                <p class="mb-0 mt-2 text-truncate">@(string.IsNullOrEmpty(entry.Content) ? "..." : entry.Content)</p>
+            </div>
+        }
     }
     else
     {
-        <div class="list-group">
-            @foreach (var entry in recentEntries)
-            {
-                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-                   href="entry/@entry.Date.Ticks">
-                    <div>
-                        <h5 class="mb-1">@entry.Date.ToString("dddd, MMM dd")</h5>
-                        <p class="mb-1 text-truncate" style="max-width: 300px;">@(string.IsNullOrEmpty(entry.Content) ? "No content..." : entry.Content)</p>
-                    </div>
-                    <div>
-                        @if (moods.ContainsKey(entry.PrimaryMoodId))
-                        {
-                            <span style="font-size: 1.5rem;" title="@moods[entry.PrimaryMoodId].Name">
-                                @moods[entry.PrimaryMoodId].Icon
-                            </span>
-                        }
-                    </div>
-                </a>
-            }
-        </div>
+        <p class="text-muted fst-italic">Blank page... click '+ New Page' to write.</p>
     }
-</div>
+
+    <!-- Recent History (Just a few for now) -->
+    @if (olderEntries.Any())
+    {
+        <hr class="my-4" style="border-top: 2px dashed #ccc;" />
+        <h4 style="font-family: 'Dancing Script', cursive; color: #888;">Previous Pages</h4>
+        @foreach (var entry in olderEntries)
+        {
+            <div class="entry-card" @onclick="() => EditEntry(entry.Id)" style="cursor: pointer; opacity: 0.8;">
+                 <div class="d-flex justify-content-between">
+                    <strong>@entry.Date.ToString("MMM dd")</strong>
+                    <span>
+                         @if (moods.ContainsKey(entry.PrimaryMoodId))
+                        {
+                            @moods[entry.PrimaryMoodId].Icon
+                        }
+                    </span>
+                </div>
+                <p class="mb-0 mt-2 text-truncate">@entry.Content</p>
+            </div>
+        }
+    }
+}
 
 @code {
-    private List<JournalEntry> recentEntries = new();
+    private List<JournalEntry> todaysEntries = new();
+    private List<JournalEntry> olderEntries = new();
     private Dictionary<int, Mood> moods = new();
-    private bool hasEntryToday = false;
     private bool isLoading = true;
 
     protected override async Task OnInitializedAsync()
@@ -75,37 +72,31 @@
         await LoadData();
     }
     
-    // Ensure data reloads when returning to the page
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-       if(!firstRender)
-       {
-           // A simple way to refresh data if using Server/Hybrid is relying on standard lifecycle.
-           // For Blazor Hybrid, OnInitialized usually runs on navigation. 
-           // If we need forced refresh, we might need event aggregators, but simple nav usually works.
-       }
+        // Simple refresh mechanic for Blazor Hybrid often relies on Nav param or Event, 
+        // but for now relying on Initialized is standard. 
+        // If coming back from Editor, Re-Initialized is not guaranteed in all hosting models (Server vs WASM vs Hybrid).
+        // Let's hook into NavManager location changed if needed, or just hope the simplistic router remounts.
     }
 
     private async Task LoadData()
     {
         isLoading = true;
-        
-        // Load Moods for display lookup
         var moodList = await DbService.GetMoodsAsync();
         moods = moodList.ToDictionary(m => m.Id);
 
-        recentEntries = await DbService.GetEntriesAsync();
+        var all = await DbService.GetEntriesAsync();
         
-        // Check today
         var today = DateTime.Today;
-        hasEntryToday = recentEntries.Any(e => e.Date.Date == today);
+        todaysEntries = all.Where(e => e.Date.Date == today).ToList();
+        olderEntries = all.Where(e => e.Date.Date < today).Take(5).ToList();
 
         isLoading = false;
     }
 
-    private void GoToToday()
+    private void EditEntry(int id)
     {
-        // Pass today's ticks to ensure we target specific date logic
-        NavManager.NavigateTo($"entry/{DateTime.Today.Ticks}");
+        NavManager.NavigateTo($"entry/{id}");
     }
 }
